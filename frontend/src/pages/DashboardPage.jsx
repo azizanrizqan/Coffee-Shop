@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../api/axios";
+import ReceiptModal from "../components/ReceiptModal";
+import { useReceipt } from "../hooks/useReceipt";
+import { useNotification } from "../context/NotificationContext";
 
 function DashboardPage() {
+  const { showAlert } = useNotification();
   const [stats, setStats] = useState({
     products: 0,
     vendors: 0,
@@ -20,6 +24,21 @@ function DashboardPage() {
     { name: "Americano Ice", count: 240, color: "#facc15" },
     { name: "Vanilla Latte", count: 180, color: "#f97316" }
   ]);
+
+  // Receipt Modal State
+  const { receiptData, loading: receiptLoading, fetchReceipt } = useReceipt();
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+
+  const handleViewReceipt = async (transactionId) => {
+    try {
+      await fetchReceipt(transactionId);
+      setShowReceiptModal(true);
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Gagal mengambil data struk. Silakan coba lagi.';
+      showAlert(errorMsg, "error");
+      console.error("Error fetching receipt:", error);
+    }
+  };
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -433,6 +452,7 @@ function DashboardPage() {
                         <th className="py-3 font-semibold uppercase tracking-wider">Paid Method</th>
                         <th className="py-3 font-semibold uppercase tracking-wider">Total</th>
                         <th className="py-3 font-semibold uppercase tracking-wider text-right">Status</th>
+                        <th className="py-3 font-semibold uppercase tracking-wider text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-900/40">
@@ -471,6 +491,14 @@ function DashboardPage() {
                               <span className={`text-[9px] font-extrabold px-2 py-1 rounded border ${badgeStyle.bg}`}>
                                 {badgeStyle.label}
                               </span>
+                            </td>
+                            <td className="py-3.5 text-right">
+                              <button
+                                onClick={() => handleViewReceipt(tx.id)}
+                                className="text-[9px] font-bold px-2 py-1 bg-kickblue/20 text-kickblue hover:bg-kickblue/40 rounded transition uppercase tracking-wider"
+                              >
+                                View
+                              </button>
                             </td>
                           </tr>
                         );
@@ -527,6 +555,27 @@ function DashboardPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Receipt Modal */}
+      {(showReceiptModal || receiptLoading) && (
+        receiptLoading ? (
+          <div className="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50">
+            <div className="bg-white text-black p-6 rounded-3xl w-full max-w-sm shadow-2xl">
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-8 h-8 border-4 border-zinc-300 border-t-blue-600 rounded-full animate-spin"></div>
+                <p className="text-sm font-semibold">Mengambil data struk...</p>
+              </div>
+            </div>
+          </div>
+        ) : receiptData ? (
+          <ReceiptModal
+            receiptData={receiptData}
+            onClose={() => {
+              setShowReceiptModal(false);
+            }}
+          />
+        ) : null
       )}
     </DashboardLayout>
   );

@@ -8,7 +8,8 @@ use App\Http\Controllers\API\CustomerController;
 use App\Http\Controllers\API\ContractController;
 use App\Http\Controllers\API\TransactionController;
 use App\Http\Controllers\API\ReturnItemController;
-use App\Http\Controllers\API\AuthController;    
+use App\Http\Controllers\API\AuthController;
+use App\Http\Controllers\API\ReceiptController;    
 
 /*
 |--------------------------------------------------------------------------
@@ -39,6 +40,8 @@ Route::middleware('auth:sanctum')->group(function () {
     
     Route::post('transactions', [TransactionController::class, 'store']);
     Route::get('transactions', [TransactionController::class, 'index']);
+    
+    Route::get('receipts/{id}', [ReceiptController::class, 'show']);
     
     Route::post('return-items', [ReturnItemController::class, 'store']);
     Route::get('return-items', [ReturnItemController::class, 'index']);

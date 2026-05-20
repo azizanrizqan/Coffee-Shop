@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../api/axios";
 import { useNotification } from "../context/NotificationContext";
+import ReceiptModal from "../components/ReceiptModal";
+import { useReceipt } from "../hooks/useReceipt";
 
 function TransactionsPage() {
   const [activeTab, setActiveTab] = useState("pos"); // "pos" or "history"
@@ -59,6 +61,21 @@ function TransactionsPage() {
   // Invoice Receipt Modal State
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptData, setReceiptData] = useState(null);
+
+  // Receipt Hook for History View
+  const { receiptData: historyReceiptData, fetchReceipt, loading: receiptLoading } = useReceipt();
+
+  // Handler for viewing receipt from transaction history
+  const handleViewReceiptHistory = async (transactionId) => {
+    try {
+      await fetchReceipt(transactionId);
+      setShowReceiptModal(true);
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || error.response?.data?.message || 'Gagal mengambil data struk. Silakan coba lagi.';
+      showAlert(errorMsg, "error");
+      console.error("Error fetching receipt:", error);
+    }
+  };
 
   // Load Initial Data
   const loadData = async () => {
@@ -1101,7 +1118,7 @@ function TransactionsPage() {
                       </tr>
                     ) : (
                       transactions.map((tx) => (
-                        <TransactionRow key={tx.id} transaction={tx} />
+                        <TransactionRow key={tx.id} transaction={tx} onViewReceipt={handleViewReceiptHistory} />
                       ))
                     )}
                   </tbody>
@@ -1270,79 +1287,30 @@ function TransactionsPage() {
       )}
 
       {/* RECEIPT PREVIEW MODAL */}
-      {showReceiptModal && receiptData && (
-        <div className="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50 animate-fadeIn">
-          <div className="bg-white text-black p-6 rounded-3xl w-full max-w-sm font-mono shadow-2xl relative border-4 border-black">
-            <button
-              onClick={() => setShowReceiptModal(false)}
-              className="absolute top-4 right-4 text-zinc-400 hover:text-black font-sans font-bold"
-            >
-              [TUTUP]
-            </button>
-
-            <div className="text-center border-b-2 border-dashed border-zinc-300 pb-4 mb-4 select-none">
-              <h3 className="font-luckiest text-kickblue tracking-wide text-2xl logo-outline leading-none">KICKROAST</h3>
-              <p className="text-[10px] text-zinc-600 mt-1 font-bold">KAFE KASIR POS STRUK</p>
-              <p className="text-[9px] text-zinc-400 mt-0.5 font-bold">INVOICE: {receiptData.invoice_number}</p>
-            </div>
-
-            <div className="text-xs space-y-1 border-b border-dashed border-zinc-300 pb-4 mb-4">
-              <div className="flex justify-between">
-                <span>Tanggal:</span>
-                <span>{new Date(receiptData.transaction_date).toLocaleString("id-ID")}</span>
+      {(showReceiptModal || receiptLoading) && (
+        receiptLoading ? (
+          <div className="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50">
+            <div className="bg-white text-black p-6 rounded-3xl w-full max-w-sm shadow-2xl">
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-8 h-8 border-4 border-zinc-300 border-t-blue-600 rounded-full animate-spin"></div>
+                <p className="text-sm font-semibold">Mengambil data struk...</p>
               </div>
-              <div className="flex justify-between">
-                <span>Pelanggan:</span>
-                <span>{receiptData.customer?.name || "Customer Umum (Walk-In)"}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Metode Bayar:</span>
-                <span className="uppercase font-bold">{receiptData.payment_method}</span>
-              </div>
-            </div>
-
-            {/* Receipt Items */}
-            <div className="text-xs space-y-2 border-b border-dashed border-zinc-300 pb-4 mb-4">
-              {receiptData.details?.map((detail) => (
-                <div key={detail.id} className="flex justify-between items-start">
-                  <div>
-                    <span className="block font-bold">{detail.product?.name}</span>
-                    <span className="text-[10px] text-zinc-500">{detail.qty} x Rp {parseFloat(detail.price).toLocaleString("id-ID")}</span>
-                  </div>
-                  <span className="font-bold">Rp {parseFloat(detail.subtotal).toLocaleString("id-ID")}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Calculations */}
-            <div className="text-xs space-y-1.5">
-              <div className="flex justify-between font-bold text-sm">
-                <span>TOTAL AKHIR:</span>
-                <span>Rp {parseFloat(receiptData.total).toLocaleString("id-ID")}</span>
-              </div>
-              <div className="flex justify-between text-zinc-600">
-                <span>UANG DIBAYAR:</span>
-                <span>Rp {parseFloat(receiptData.paid).toLocaleString("id-ID")}</span>
-              </div>
-              <div className="flex justify-between text-green-600 font-bold border-t border-zinc-200 pt-1.5">
-                <span>KEMBALIAN:</span>
-                <span>Rp {parseFloat(receiptData.change).toLocaleString("id-ID")}</span>
-              </div>
-            </div>
-
-            <div className="text-center text-[10px] text-zinc-400 mt-8 border-t border-dashed border-zinc-200 pt-4 select-none">
-              Terima kasih telah berkunjung!<br />
-              Kunjungi instagram kami @kickroast.coffee
             </div>
           </div>
-        </div>
+        ) : (receiptData || historyReceiptData) ? (
+          <ReceiptModal
+            receiptData={historyReceiptData || receiptData}
+            transactionData={receiptData}
+            onClose={() => setShowReceiptModal(false)}
+          />
+        ) : null
       )}
     </DashboardLayout>
   );
 }
 
 // Expandable Row Component for Transaction History
-function TransactionRow({ transaction }) {
+function TransactionRow({ transaction, onViewReceipt }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -1357,13 +1325,21 @@ function TransactionRow({ transaction }) {
         <td className="p-4 text-right font-bold text-kickyellow">
           Rp {parseFloat(transaction.total).toLocaleString("id-ID")}
         </td>
-        <td className="p-4 text-center">
+        <td className="p-4 text-center space-x-2">
           <button
             onClick={() => setExpanded(!expanded)}
             className="text-kickblue hover:underline text-xs font-bold uppercase tracking-wider"
           >
-            {expanded ? "Tutup Rincian" : "Lihat Item"}
+            {expanded ? "Tutup" : "Rincian"}
           </button>
+          {onViewReceipt && (
+            <button
+              onClick={() => onViewReceipt(transaction.id)}
+              className="text-green-400 hover:underline text-xs font-bold uppercase tracking-wider"
+            >
+              Struk
+            </button>
+          )}
         </td>
       </tr>
       {expanded && (
