@@ -50,7 +50,29 @@ class VendorController extends Controller
 
     public function destroy(string $id)
     {
-        Vendor::destroy($id);
+        $vendor = Vendor::findOrFail($id);
+
+        // 1. Hapus semua kontrak vendor ini
+        \App\Models\Contract::where('vendor_id', $id)->delete();
+
+        // 2. Hapus semua produk vendor ini beserta relasi transaksinya
+        $products = \App\Models\Product::where('vendor_id', $id)->get();
+        foreach ($products as $product) {
+            \App\Models\ReturnItem::where('product_id', $product->id)->delete();
+
+            $details = \App\Models\TransactionDetail::where('product_id', $product->id)->get();
+            foreach ($details as $detail) {
+                $transactionId = $detail->transaction_id;
+                $detail->delete();
+
+                if (\App\Models\TransactionDetail::where('transaction_id', $transactionId)->count() === 0) {
+                    \App\Models\Transaction::where('id', $transactionId)->delete();
+                }
+            }
+            $product->delete();
+        }
+
+        $vendor->delete();
 
         return response()->json([
             'message' => 'Vendor berhasil dihapus'

@@ -52,7 +52,17 @@ class CustomerController extends Controller
 
     public function destroy(string $id)
     {
-        Customer::destroy($id);
+        $customer = Customer::findOrFail($id);
+
+        // Hapus transaksi, detail transaksi, dan retur yang berkaitan dengan pelanggan ini
+        $transactions = \App\Models\Transaction::where('customer_id', $id)->get();
+        foreach ($transactions as $tx) {
+            \App\Models\ReturnItem::where('transaction_id', $tx->id)->delete();
+            \App\Models\TransactionDetail::where('transaction_id', $tx->id)->delete();
+            $tx->delete();
+        }
+
+        $customer->delete();
 
         return response()->json([
             'message' => 'Customer berhasil dihapus'
